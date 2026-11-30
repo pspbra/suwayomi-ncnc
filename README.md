@@ -26,7 +26,7 @@
 
 | Release tag | 产物 |
 | --- | --- |
-| `v2.6` | 服务端 `Suwayomi-Server-v2.6.jar`（已内置 WebUI） |
+| `v2.7` | 服务端 `Suwayomi-Server-v2.7.jar`（已内置 WebUI） |
 | `r1` | `Suwayomi-WebUI-r1.zip` 与 `md5sum`（服务端自动更新用） |
 | `android-v0.20.10` | Android 客户端 `ncnc-manga-0.20.10-arm64-v8a.apk` |
 

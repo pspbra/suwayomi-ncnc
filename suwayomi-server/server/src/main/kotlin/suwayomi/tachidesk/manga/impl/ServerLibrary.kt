@@ -1,5 +1,11 @@
 package suwayomi.tachidesk.manga.impl
 
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.jetbrains.exposed.v1.core.and
@@ -22,6 +28,9 @@ import java.time.Instant
 
 /** Server ownership is independent of every user's library and reading state. */
 object ServerLibrary {
+    private val logger = KotlinLogging.logger { }
+    private val autoDownloadScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     // Fixed stripes cannot expire while a download or removal is using its lock.
     private val locks = Array(256) { Mutex() }
 
@@ -62,15 +71,56 @@ object ServerLibrary {
         require(count == ids.size.toLong()) { "Manga must be added to the server library first" }
     }
 
-    suspend fun add(mangaId: Int) = withMangaLock(mangaId) {
-        transaction {
+    /** @return true if the manga was newly added, false if it already was in the server library. */
+    suspend fun add(mangaId: Int): Boolean = withMangaLock(mangaId) {
+        val added = transaction {
             require(MangaTable.selectAll().where { MangaTable.id eq mangaId }.any()) { "Manga not found" }
             MangaTable.update({ (MangaTable.id eq mangaId) and (MangaTable.inServerLibrary eq false) }) {
                 it[inServerLibrary] = true
                 it[serverLibraryAddedAt] = Instant.now().epochSecond
-            }
+            } > 0
         }
         Library.handleMangaThumbnail(mangaId)
+        added
+    }
+
+    /**
+     * Fetch the manga details/chapter list (respecting the metadata cache TTL) and enqueue every chapter
+     * that is not downloaded yet. Runs in the background so that adding a manga returns immediately.
+     */
+    fun downloadAllChaptersInBackground(mangaId: Int) {
+        autoDownloadScope.launch {
+            try {
+                Manga.updateMangaAndChapters(mangaId, updateManga = true, updateChapters = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Still enqueue chapters that are already cached in the database.
+                logger.warn(e) { "Auto-download: could not fetch chapters of server library manga $mangaId" }
+            }
+
+            try {
+                withMangaLock(mangaId) {
+                    val pending = transaction {
+                        val inServerLibrary =
+                            MangaTable.selectAll().where { MangaTable.id eq mangaId }
+                                .firstOrNull()?.get(MangaTable.inServerLibrary) == true
+                        // The manga may have been removed again while its chapters were being fetched.
+                        if (!inServerLibrary) return@transaction emptyList<Int>()
+                        ChapterTable.selectAll()
+                            .where { (ChapterTable.manga eq mangaId) and (ChapterTable.isDownloaded eq false) }
+                            .map { it[ChapterTable.id].value }
+                    }
+                    if (pending.isEmpty()) return@withMangaLock
+                    logger.info { "Auto-download: enqueued ${pending.size} chapter(s) of new server library manga $mangaId" }
+                    DownloadManager.enqueue(pending)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(e) { "Auto-download: could not enqueue chapters of server library manga $mangaId" }
+            }
+        }
     }
 
     suspend fun remove(userId: Int, mangaId: Int, deleteDownloads: Boolean) {

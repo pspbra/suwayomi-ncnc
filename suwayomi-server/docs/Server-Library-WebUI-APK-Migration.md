@@ -55,7 +55,7 @@ query {
 
 | 操作 | 接口及输入 | 权限 / 语义 |
 | --- | --- | --- |
-| 从资源端加入服务器 | `addServerLibraryManga(input: { mangaId })` | 已登录；幂等；不会自动加入个人书架 |
+| 从资源端加入服务器 | `addServerLibraryManga(input: { mangaId })` | 已登录；幂等；不会自动加入个人书架；首次加入时自动下载全部章节（见下） |
 | 从服务器加入个人书架 | `updateManga(input: { id, patch: { inLibrary: true } })` | 已登录；漫画必须已经在服务器资源库中 |
 | 移除个人收藏 | `updateManga(input: { id, patch: { inLibrary: false } })` | 只影响当前用户 |
 | 服务器下载 | `enqueueServerLibraryDownloads(input: { chapterIds })` | `DOWNLOAD_CHAPTERS`；漫画必须在服务器资源库中 |
@@ -85,6 +85,17 @@ mutation {
 ```
 
 客户端在操作成功后重新查询资源库和相关章节，避免继续使用旧书架的本地下载归属状态。
+
+### 加入资源库时自动下载
+
+服务器设置 `autoDownloadServerLibraryAdditions`（`server.autoDownloadServerLibraryAdditions`，下载器分组，默认 `true`）控制作品**首次**加入服务器资源库时是否自动下载：
+
+- `addServerLibraryManga` 只在作品此前不在资源库中时触发；重复调用（幂等）不会再次入队，避免管理员删除下载后被自动恢复。
+- 接口立即返回；后台先按 `sourceMetadataCacheTtl` 获取详情和章节列表（缓存有效时不请求资源端），再把该作品所有未下载章节加入共享下载队列。获取章节失败时仍会为数据库中已缓存的章节入队，并在日志中记录警告。
+- 入队前在作品锁内再次确认作品仍在资源库中；若期间已被移除则不入队。
+- 这是服务器行为，不要求调用者具有 `DOWNLOAD_CHAPTERS` 权限。客户端可通过 `serverLibrary` 的 `queuedChapterCount` / `downloadedChapterCount` 观察进度。
+- 关闭该设置时保持原行为：仅在作品未初始化或章节从未获取过时加入元数据更新队列，不自动下载。
+- 备份导入和模式切换迁移补入的作品不会触发自动下载。之后的新章节仍由各用户的 `autoDownloadNewChapters` 设置决定。
 
 ### 旧接口兼容边界
 

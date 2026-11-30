@@ -10,7 +10,7 @@ import java.io.BufferedReader
 const val MainClass = "suwayomi.tachidesk.MainKt"
 
 // should be bumped with each stable release
-val getTachideskVersion = { "v2.6" }
+val getTachideskVersion = { "v2.7" }
 
 // Revision of the WebUI built from suwayomi-webui/ and bundled into this jar.
 // It must match the "revision" file inside WebUI.zip and the release tag this

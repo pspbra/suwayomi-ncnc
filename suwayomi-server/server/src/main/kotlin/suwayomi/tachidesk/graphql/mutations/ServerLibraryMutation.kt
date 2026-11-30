@@ -14,6 +14,7 @@ import suwayomi.tachidesk.manga.impl.ServerLibrary
 import suwayomi.tachidesk.manga.model.table.MangaTable
 import suwayomi.tachidesk.manga.model.table.getWithUserData
 import suwayomi.tachidesk.server.JavalinSetup.future
+import suwayomi.tachidesk.server.serverConfig
 import suwayomi.tachidesk.server.user.UserPermission
 import java.util.concurrent.CompletableFuture
 
@@ -38,10 +39,15 @@ class ServerLibraryMutation {
         @GraphQLIgnore userId: Int,
         input: AddServerLibraryMangaInput,
     ): CompletableFuture<ServerLibraryMangaPayload> = future {
-        ServerLibrary.add(input.mangaId)
-        val entry = transaction { MangaTable.selectAll().where { MangaTable.id eq input.mangaId }.first() }
-        if (!entry[MangaTable.initialized] || entry[MangaTable.chaptersLastFetchedAt] == 0L) {
-            updater.addMangasToQueue(listOf(MangaTable.toDataClass(entry)))
+        val added = ServerLibrary.add(input.mangaId)
+        if (added && serverConfig.autoDownloadServerLibraryAdditions.value) {
+            // Fetches details/chapters (if needed) and then downloads every chapter of the new entry.
+            ServerLibrary.downloadAllChaptersInBackground(input.mangaId)
+        } else {
+            val entry = transaction { MangaTable.selectAll().where { MangaTable.id eq input.mangaId }.first() }
+            if (!entry[MangaTable.initialized] || entry[MangaTable.chaptersLastFetchedAt] == 0L) {
+                updater.addMangasToQueue(listOf(MangaTable.toDataClass(entry)))
+            }
         }
         ServerLibraryMangaPayload(manga(userId, input.mangaId), input.clientMutationId)
     }

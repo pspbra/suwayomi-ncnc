@@ -83,7 +83,9 @@ server.excludeEntryWithUnreadChapters = true
 server.autoDownloadNewChaptersLimit = 0
 server.autoDownloadIgnoreReUploads = false
 server.downloadConversions = {}
+server.autoDownloadServerLibraryAdditions = true
 ```
+- `server.autoDownloadServerLibraryAdditions = true` controls if all chapters of a manga are automatically downloaded when it is newly added to the server library (`addServerLibraryManga`).
 - `server.downloadAsCbz = true` configures Suwayomi to automatically compress chapters into CBZ.
 - `server.downloadsPath = ""` the path where manga downloads will be stored, if the value is empty, the default directory `downloads` inside [the data directory](https://github.com/Suwayomi/Suwayomi-Server/wiki/The-Data-Directory) will be used. If you are on Windows the slashes `\` needs to be doubled(`\\`) or replaced with `/`
 - `server.autoDownloadNewChapters = false` controls if Suwayomi should automatically download new chapters after a library update. **Deprecated:** now per-user.

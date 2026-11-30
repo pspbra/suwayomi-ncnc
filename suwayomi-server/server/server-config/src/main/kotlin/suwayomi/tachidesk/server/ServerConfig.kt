@@ -1168,6 +1168,14 @@ class ServerConfig(
         defaultValue = BackupFlags.DEFAULT.includeUserSettings,
     )
 
+    val autoDownloadServerLibraryAdditions: MutableStateFlow<Boolean> by BooleanSetting(
+        protoNumber = 102,
+        group = SettingGroup.DOWNLOADER,
+        privacySafe = true,
+        defaultValue = true,
+        description = "Automatically download all chapters of a manga when it is added to the server library",
+    )
+
     /** ****************************************************************** **/
     /**                                                                    **/
     /**                          Renamed settings                          **/
