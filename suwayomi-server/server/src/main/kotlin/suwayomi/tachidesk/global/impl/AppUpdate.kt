@@ -2,11 +2,12 @@ package suwayomi.tachidesk.global.impl
 
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.awaitSuccess
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import suwayomi.tachidesk.manga.impl.util.network.await
 import uy.kohesive.injekt.injectLazy
 
 /*
@@ -39,16 +40,17 @@ object AppUpdate {
                 .parseToJsonElement(
                     network.client
                         .newCall(GET(RELEASES_URL))
-                        .await()
+                        .awaitSuccess()
                         .body
                         .string(),
                 ).jsonArray
                 .map { it.jsonObject }
-                // Only releases that ship a server jar are server updates.
+                // Only non-draft releases that ship a server jar are server updates.
                 .filter { release ->
-                    release["assets"]?.jsonArray?.any { asset ->
-                        asset.jsonObject["name"]?.jsonPrimitive?.content?.endsWith(SERVER_RELEASE_ASSET_SUFFIX) == true
-                    } == true
+                    release["draft"]?.jsonPrimitive?.booleanOrNull != true &&
+                        release["assets"]?.jsonArray?.any { asset ->
+                            asset.jsonObject["name"]?.jsonPrimitive?.content?.endsWith(SERVER_RELEASE_ASSET_SUFFIX) == true
+                        } == true
                 }
 
         // Releases are returned newest first.

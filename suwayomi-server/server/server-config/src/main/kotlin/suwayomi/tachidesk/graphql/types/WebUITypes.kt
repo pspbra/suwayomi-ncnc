@@ -29,7 +29,7 @@ enum class WebUIFlavor(
         "WebUI",
         "https://github.com/pspbra/suwayomi-ncnc",
         "https://raw.githubusercontent.com/pspbra/suwayomi-ncnc/main/suwayomi-webui/versionToServerVersionMapping.json",
-        "https://api.github.com/repos/pspbra/suwayomi-ncnc/releases/latest",
+        "https://api.github.com/repos/pspbra/suwayomi-ncnc/releases?per_page=100",
         "Suwayomi-WebUI",
     ),
 

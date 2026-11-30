@@ -1,5 +1,9 @@
 [
     {
+        "uiVersion": "PREVIEW",
+        "serverVersion": "r6"
+    },
+    {
         "tag": "r1",
         "uiVersion": "r1",
         "serverVersion": "r6"

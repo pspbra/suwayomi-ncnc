@@ -37,6 +37,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -597,9 +598,50 @@ object WebInterfaceManager {
             ""
         }
 
-    private fun extractVersion(versionString: String): Int {
-        // version string is of format "r<number>"
-        return versionString.substring(1).toInt()
+    private fun extractVersionOrNull(versionString: String): Int? =
+        versionString.removePrefix("r").takeIf { versionString.startsWith("r") }?.toIntOrNull()
+
+    private fun extractVersion(versionString: String): Int =
+        extractVersionOrNull(versionString)
+            ?: throw IllegalArgumentException("Invalid version string: \"$versionString\"")
+
+    internal fun resolveServerVersionNumber(
+        revision: String,
+        version: String,
+    ): Int =
+        extractVersionOrNull(revision)
+            ?.takeIf { it > 0 }
+            ?: version
+                .split(".")
+                .last()
+                .toIntOrNull()
+            ?: 0
+
+    internal fun extractPreviewVersionFromReleaseJson(
+        flavor: WebUIFlavor,
+        releaseInfoJson: String,
+    ): String {
+        val element = Json.parseToJsonElement(releaseInfoJson)
+        if (element is JsonArray) {
+            val release =
+                element
+                    .map { it.jsonObject }
+                    .firstOrNull { rel ->
+                        val isDraft = rel["draft"]?.jsonPrimitive?.booleanOrNull == true
+                        val tag = rel["tag_name"]?.jsonPrimitive?.content
+                        val hasWebUIZip =
+                            rel["assets"]?.jsonArray?.any { asset ->
+                                val name = asset.jsonObject["name"]?.jsonPrimitive?.content ?: return@any false
+                                name.startsWith("${flavor.baseFileName}-") && name.endsWith(".zip")
+                            } == true
+                        !isDraft && tag != null && extractVersionOrNull(tag) != null && hasWebUIZip
+                    }
+            return release?.get("tag_name")?.jsonPrimitive?.content
+                ?: throw Exception("Failed to get the preview version tag")
+        }
+
+        return element.jsonObject["tag_name"]?.jsonPrimitive?.content
+            ?: throw Exception("Failed to get the preview version tag")
     }
 
     private suspend fun fetchPreviewVersion(flavor: WebUIFlavor): String =
@@ -613,8 +655,7 @@ object WebInterfaceManager {
                             .awaitSuccess()
                             .body
                             .string()
-                    Json.decodeFromString<JsonObject>(releaseInfoJson)["tag_name"]?.jsonPrimitive?.content
-                        ?: throw Exception("Failed to get the preview version tag")
+                    extractPreviewVersionFromReleaseJson(flavor, releaseInfoJson)
                 },
             )
         }
@@ -642,11 +683,7 @@ object WebInterfaceManager {
             return BuildConfig.WEBUI_TAG
         }
 
-        val currentServerVersionNumber =
-            BuildConfig.VERSION
-                .split(".")
-                .last()
-                .toInt()
+        val currentServerVersionNumber = resolveServerVersionNumber(BuildConfig.REVISION, BuildConfig.VERSION)
         val webUIToServerVersionMappings = fetchServerMappingFile(flavor)
 
         logger.debug {
