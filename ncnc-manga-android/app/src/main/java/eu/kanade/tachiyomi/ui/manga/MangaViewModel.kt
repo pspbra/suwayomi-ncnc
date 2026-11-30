@@ -378,6 +378,10 @@ class MangaViewModel(
             updateSuccessState { it.copy(isAddingToServer = true) }
             try {
                 suwayomiApi.addServerLibraryManga(suwayomiApi.mangaId(state.manga.url))
+                context.appGraph.suwayomiSourceCache.markServerLibraryMembership(
+                    url = state.manga.url,
+                    inServerLibrary = true,
+                )
                 updateSuccessState { it.copy(isAddingToServer = false, addedToServer = true) }
                 snackbarHostState.showSnackbar("已添加到服务器资源库，请从浏览页收藏到自己的书架")
             } catch (e: CancellationException) {
@@ -386,6 +390,34 @@ class MangaViewModel(
             } catch (e: Exception) {
                 updateSuccessState { it.copy(isAddingToServer = false) }
                 snackbarHostState.showSnackbar(e.message ?: "添加到服务器资源库失败")
+            }
+        }
+    }
+
+    fun removeFromServerLibrary(deleteDownloads: Boolean) {
+        val state = successState ?: return
+        if (state.isRemovingFromServer || !state.addedToServer) return
+        viewModelScope.launchIO {
+            updateSuccessState { it.copy(isRemovingFromServer = true) }
+            try {
+                suwayomiApi.removeServerLibraryManga(
+                    id = suwayomiApi.mangaId(state.manga.url),
+                    deleteDownloads = deleteDownloads,
+                )
+                context.appGraph.suwayomiSourceCache.markServerLibraryMembership(
+                    url = state.manga.url,
+                    inServerLibrary = false,
+                    clearDownloads = deleteDownloads,
+                )
+                updateSuccessState { it.copy(isRemovingFromServer = false, addedToServer = false) }
+                refreshServerDownloads(forceChapterRefresh = true)
+                snackbarHostState.showSnackbar("已从服务器资源库移除")
+            } catch (e: CancellationException) {
+                updateSuccessState { it.copy(isRemovingFromServer = false) }
+                throw e
+            } catch (e: Exception) {
+                updateSuccessState { it.copy(isRemovingFromServer = false) }
+                snackbarHostState.showSnackbar(e.message ?: "从服务器资源库移除失败")
             }
         }
     }
@@ -1516,6 +1548,7 @@ class MangaViewModel(
             val dialog: Dialog? = null,
             // Only meaningful for manga opened from a source installed on the server.
             val isAddingToServer: Boolean = false,
+            val isRemovingFromServer: Boolean = false,
             val addedToServer: Boolean = false,
             // Only meaningful while the shared collection is shown: the server owns the downloads.
             val canRequestServerDownload: Boolean = true,

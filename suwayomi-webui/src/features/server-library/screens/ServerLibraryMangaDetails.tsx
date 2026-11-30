@@ -291,6 +291,21 @@ export const ServerLibraryMangaDetails = () => {
                             <Button component={Link} to={AppRoutes.manga.path(id)} size="small">
                                 {t`Read and view details`}
                             </Button>
+                            {isRemovalAllowed && (
+                                <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="error"
+                                    startIcon={<DeleteIcon />}
+                                    disabled={action.busy}
+                                    onClick={() => {
+                                        setDeleteDownloads(false);
+                                        setDialog('remove');
+                                    }}
+                                >
+                                    {t`Remove server title`}
+                                </Button>
+                            )}
                         </Stack>
                     </Stack>
                 </Stack>

@@ -112,6 +112,8 @@ class MangaScreen(
             }
         val downloadActionAllowed = !successState.source.isLocalOrStub() &&
             (!isServerDownload || successState.canRequestServerDownload)
+        val canRemoveFromServer =
+            isServerDownload && successState.serverDownloadsEditable && successState.addedToServer
         // The downloads of this screen run on the server, so the numbers have to be explained once.
         val serverDownloadSummary = remember(
             isServerDownload,
@@ -191,8 +193,9 @@ class MangaScreen(
                 }
             },
             onAddToServer = viewModel::addToServerLibrary.takeIf { isServerManga },
-            onRemoveFromServer = null,
+            onRemoveFromServer = viewModel::removeFromServerLibrary.takeIf { canRemoveFromServer },
             isAddingToServer = successState.isAddingToServer,
+            isRemovingFromServer = successState.isRemovingFromServer,
             isAddedToServer = successState.addedToServer,
             serverDownloadSummary = serverDownloadSummary,
             onTagSearch = { scope.launch { performGenreSearch(navigator, it, viewModel.source!!) } },

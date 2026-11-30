@@ -95,8 +95,9 @@ fun MangaScreen(
     onWebViewLongClicked: (() -> Unit)?,
     onTrackingClicked: () -> Unit,
     onAddToServer: (() -> Unit)?,
-    onRemoveFromServer: (() -> Unit)?,
+    onRemoveFromServer: ((deleteDownloads: Boolean) -> Unit)?,
     isAddingToServer: Boolean,
+    isRemovingFromServer: Boolean = false,
     isAddedToServer: Boolean,
 
     /**
@@ -162,6 +163,7 @@ fun MangaScreen(
             onAddToServer = onAddToServer,
             onRemoveFromServer = onRemoveFromServer,
             isAddingToServer = isAddingToServer,
+            isRemovingFromServer = isRemovingFromServer,
             isAddedToServer = isAddedToServer,
             serverDownloadSummary = serverDownloadSummary,
             onTagSearch = onTagSearch,
@@ -203,6 +205,7 @@ fun MangaScreen(
             onAddToServer = onAddToServer,
             onRemoveFromServer = onRemoveFromServer,
             isAddingToServer = isAddingToServer,
+            isRemovingFromServer = isRemovingFromServer,
             isAddedToServer = isAddedToServer,
             onTagSearch = onTagSearch,
             onCopyTagToClipboard = onCopyTagToClipboard,
@@ -244,8 +247,9 @@ private fun MangaScreenSmallImpl(
     onWebViewLongClicked: (() -> Unit)?,
     onTrackingClicked: () -> Unit,
     onAddToServer: (() -> Unit)?,
-    onRemoveFromServer: (() -> Unit)?,
+    onRemoveFromServer: ((deleteDownloads: Boolean) -> Unit)?,
     isAddingToServer: Boolean,
+    isRemovingFromServer: Boolean = false,
     isAddedToServer: Boolean,
     serverDownloadSummary: String? = null,
 
@@ -412,6 +416,7 @@ private fun MangaScreenSmallImpl(
                             onAddToServer = onAddToServer,
                             onRemoveFromServer = onRemoveFromServer,
                             isAddingToServer = isAddingToServer,
+                            isRemovingFromServer = isRemovingFromServer,
                             isAddedToServer = isAddedToServer,
                         )
                     }
@@ -508,8 +513,9 @@ fun MangaScreenLargeImpl(
     onWebViewLongClicked: (() -> Unit)?,
     onTrackingClicked: () -> Unit,
     onAddToServer: (() -> Unit)?,
-    onRemoveFromServer: (() -> Unit)?,
+    onRemoveFromServer: ((deleteDownloads: Boolean) -> Unit)?,
     isAddingToServer: Boolean,
+    isRemovingFromServer: Boolean = false,
     isAddedToServer: Boolean,
     serverDownloadSummary: String? = null,
 
@@ -670,6 +676,7 @@ fun MangaScreenLargeImpl(
                             onAddToServer = onAddToServer,
                             onRemoveFromServer = onRemoveFromServer,
                             isAddingToServer = isAddingToServer,
+                            isRemovingFromServer = isRemovingFromServer,
                             isAddedToServer = isAddedToServer,
                         )
                         if (onAddToServer == null) {

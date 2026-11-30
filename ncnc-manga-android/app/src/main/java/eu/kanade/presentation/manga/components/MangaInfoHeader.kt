@@ -7,6 +7,7 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -91,6 +93,7 @@ import mihon.icons.materialsymbols.rounded.Block
 import mihon.icons.materialsymbols.rounded.Brush
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Done
 import mihon.icons.materialsymbols.rounded.DoneAll
 import mihon.icons.materialsymbols.rounded.Favorite
@@ -128,8 +131,9 @@ fun MangaInfoBox(
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
     onAddToServer: (() -> Unit)?,
-    onRemoveFromServer: (() -> Unit)?,
+    onRemoveFromServer: ((deleteDownloads: Boolean) -> Unit)?,
     isAddingToServer: Boolean,
+    isRemovingFromServer: Boolean = false,
     isAddedToServer: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -171,6 +175,7 @@ fun MangaInfoBox(
                     onAddToServer = onAddToServer,
                     onRemoveFromServer = onRemoveFromServer,
                     isAddingToServer = isAddingToServer,
+                    isRemovingFromServer = isRemovingFromServer,
                     isAddedToServer = isAddedToServer,
                 )
             } else {
@@ -184,6 +189,7 @@ fun MangaInfoBox(
                     onAddToServer = onAddToServer,
                     onRemoveFromServer = onRemoveFromServer,
                     isAddingToServer = isAddingToServer,
+                    isRemovingFromServer = isRemovingFromServer,
                     isAddedToServer = isAddedToServer,
                 )
             }
@@ -370,8 +376,9 @@ private fun MangaAndSourceTitlesLarge(
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
     onAddToServer: (() -> Unit)?,
-    onRemoveFromServer: (() -> Unit)?,
+    onRemoveFromServer: ((deleteDownloads: Boolean) -> Unit)?,
     isAddingToServer: Boolean,
+    isRemovingFromServer: Boolean = false,
     isAddedToServer: Boolean,
 ) {
     Column(
@@ -401,6 +408,7 @@ private fun MangaAndSourceTitlesLarge(
             onAddToServer = onAddToServer,
             onRemoveFromServer = onRemoveFromServer,
             isAddingToServer = isAddingToServer,
+            isRemovingFromServer = isRemovingFromServer,
             isAddedToServer = isAddedToServer,
             textAlign = TextAlign.Center,
         )
@@ -416,8 +424,9 @@ private fun MangaAndSourceTitlesSmall(
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
     onAddToServer: (() -> Unit)?,
-    onRemoveFromServer: (() -> Unit)?,
+    onRemoveFromServer: ((deleteDownloads: Boolean) -> Unit)?,
     isAddingToServer: Boolean,
+    isRemovingFromServer: Boolean = false,
     isAddedToServer: Boolean,
 ) {
     Row(
@@ -452,6 +461,7 @@ private fun MangaAndSourceTitlesSmall(
                 onAddToServer = onAddToServer,
                 onRemoveFromServer = onRemoveFromServer,
                 isAddingToServer = isAddingToServer,
+                isRemovingFromServer = isRemovingFromServer,
                 isAddedToServer = isAddedToServer,
             )
         }
@@ -468,8 +478,9 @@ private fun ColumnScope.MangaContentInfo(
     isStubSource: Boolean,
     doSearch: (query: String, global: Boolean) -> Unit,
     onAddToServer: (() -> Unit)?,
-    onRemoveFromServer: (() -> Unit)?,
+    onRemoveFromServer: ((deleteDownloads: Boolean) -> Unit)?,
     isAddingToServer: Boolean,
+    isRemovingFromServer: Boolean = false,
     isAddedToServer: Boolean,
     textAlign: TextAlign? = LocalTextStyle.current.textAlign,
 ) {
@@ -604,62 +615,83 @@ private fun ColumnScope.MangaContentInfo(
         }
     }
 
-    // Only set for manga that live on the server but are not in the user's library yet.
-    if (onAddToServer != null) {
+    // Shown when browsing a server source (add/remove) or viewing a server library title (remove).
+    val showRemoveFromServer = isAddedToServer && onRemoveFromServer != null
+    if (onAddToServer != null || showRemoveFromServer) {
         var showRemoveConfirmation by rememberSaveable { mutableStateOf(false) }
+        var deleteServerDownloads by rememberSaveable { mutableStateOf(false) }
 
         Spacer(modifier = Modifier.height(8.dp))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(
+                8.dp,
+                if (textAlign == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start,
+            ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilledTonalButton(
-                onClick = onAddToServer,
-                enabled = !isAddingToServer && !isAddedToServer,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                if (isAddingToServer) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = LocalContentColor.current,
-                    )
-                } else {
-                    Icon(
-                        imageVector = if (isAddedToServer) {
-                            MaterialSymbols.Rounded.Check
-                        } else {
-                            MaterialSymbols.Rounded.Add
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+            if (onAddToServer != null) {
+                FilledTonalButton(
+                    onClick = onAddToServer,
+                    enabled = !isAddingToServer && !isRemovingFromServer && !isAddedToServer,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    if (isAddingToServer) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = LocalContentColor.current,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (isAddedToServer) {
+                                MaterialSymbols.Rounded.Check
+                            } else {
+                                MaterialSymbols.Rounded.Add
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isAddedToServer) "已添加到服务器" else "添加到服务器",
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (isAddedToServer) "已添加到服务器" else "添加到服务器",
-                    style = MaterialTheme.typography.labelLarge,
-                )
             }
 
-            if (isAddedToServer && onRemoveFromServer != null) {
+            if (showRemoveFromServer) {
                 FilledTonalButton(
-                    onClick = { showRemoveConfirmation = true },
-                    enabled = !isAddingToServer,
+                    onClick = {
+                        deleteServerDownloads = false
+                        showRemoveConfirmation = true
+                    },
+                    enabled = !isAddingToServer && !isRemovingFromServer,
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = Color(0xFFE64A19),
-                        contentColor = Color.White,
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.Close,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                    if (isRemovingFromServer) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = LocalContentColor.current,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isRemovingFromServer) "正在移除..." else "移出服务器资源库",
+                        style = MaterialTheme.typography.labelLarge,
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("取消添加")
                 }
             }
         }
@@ -667,32 +699,54 @@ private fun ColumnScope.MangaContentInfo(
         if (showRemoveConfirmation && onRemoveFromServer != null) {
             AlertDialog(
                 onDismissRequest = { showRemoveConfirmation = false },
-                title = { Text("取消添加？") },
-                text = { Text("本取消将删除服务器漫画，请确定") },
+                title = { Text("从服务器资源库移除？") },
+                text = {
+                    Column {
+                        Text("将取消该作品排队中的服务器下载。个人书架收藏、分类和阅读历史会保留。")
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { deleteServerDownloads = !deleteServerDownloads },
+                        ) {
+                            Checkbox(
+                                checked = deleteServerDownloads,
+                                onCheckedChange = { deleteServerDownloads = it },
+                            )
+                            Text(
+                                text = "同时删除服务器已下载的文件（所有用户共享）",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                },
                 confirmButton = {
                     TextButton(
                         onClick = {
                             showRemoveConfirmation = false
-                            onRemoveFromServer()
+                            onRemoveFromServer(deleteServerDownloads)
                         },
                     ) {
-                        Text("确定", color = Color(0xFFE64A19))
+                        Text("确认移除", color = MaterialTheme.colorScheme.error)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showRemoveConfirmation = false }) {
-                        Text("返回")
+                        Text("取消")
                     }
                 },
             )
         }
-        Text(
-            text = "添加到服务器后可在浏览页面收藏到自己书架",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = textAlign,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        if (onAddToServer != null) {
+            Text(
+                text = "添加到服务器后可在浏览页面收藏到自己书架",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = textAlign,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }
 

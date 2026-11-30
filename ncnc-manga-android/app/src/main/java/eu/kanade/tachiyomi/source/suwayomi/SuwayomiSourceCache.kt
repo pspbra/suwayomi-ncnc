@@ -46,6 +46,9 @@ class SuwayomiSourceCache(
     private val mutableLibrary = MutableStateFlow<Map<String, ServerLibraryPresence>>(emptyMap())
     val library: StateFlow<Map<String, ServerLibraryPresence>> = mutableLibrary.asStateFlow()
 
+    private val mutableLibraryRevision = MutableStateFlow(0)
+    val libraryRevision: StateFlow<Int> = mutableLibraryRevision.asStateFlow()
+
     /** Records what a browse page learned about the shared collection. */
     fun rememberLibrary(mangas: List<ServerManga>) {
         if (mangas.isEmpty()) return
@@ -92,6 +95,22 @@ class SuwayomiSourceCache(
         )
         if (current == updated) return
         mutableLibrary.value = mutableLibrary.value.toMutableMap().apply { put(url, updated) }
+    }
+
+    /** Updates server library membership for a title and bumps [libraryRevision] to refresh browse lists. */
+    fun markServerLibraryMembership(
+        url: String,
+        inServerLibrary: Boolean,
+        clearDownloads: Boolean = false,
+    ) {
+        val current = mutableLibrary.value[url] ?: ServerLibraryPresence.EMPTY
+        val updated = current.copy(
+            inServerLibrary = inServerLibrary,
+            queuedChapterCount = if (inServerLibrary) current.queuedChapterCount else 0,
+            downloadedChapterCount = if (!inServerLibrary && clearDownloads) 0 else current.downloadedChapterCount,
+        )
+        mutableLibrary.value = mutableLibrary.value.toMutableMap().apply { put(url, updated) }
+        mutableLibraryRevision.value += 1
     }
 
     fun save(sources: List<ServerSource>) {

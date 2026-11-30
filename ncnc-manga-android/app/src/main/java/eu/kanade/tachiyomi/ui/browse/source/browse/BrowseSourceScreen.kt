@@ -44,8 +44,9 @@ import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.source.suwayomi.SuwayomiServerPreferences
 import eu.kanade.tachiyomi.source.suwayomi.SuwayomiBaseSource
+import eu.kanade.tachiyomi.source.suwayomi.SuwayomiServerPreferences
+import eu.kanade.tachiyomi.source.suwayomi.SuwayomiSource
 import eu.kanade.tachiyomi.ui.browse.extension.details.SourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel.Listing
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
@@ -121,6 +122,8 @@ data class BrowseSourceScreen(
             if (syncStatus.contains("失败")) snackbarHostState.showSnackbar(syncStatus)
         }
         val accountKey by SuwayomiServerPreferences.accountChanges.collectAsState()
+        val sourceCache = remember { context.appGraph.suwayomiSourceCache }
+        val libraryRevision by sourceCache.libraryRevision.collectAsState()
         val mangaList = viewModel.mangaPagerFlowFlow.collectAsLazyPagingItems()
 
         /*
@@ -136,6 +139,14 @@ data class BrowseSourceScreen(
         LaunchedEffect(accountKey, source) {
             if (source is SuwayomiBaseSource && accountKey != loadedAccount) {
                 loadedAccount = accountKey
+                mangaList.refresh()
+            }
+        }
+
+        var loadedLibraryRevision by rememberSaveable { mutableStateOf(libraryRevision) }
+        LaunchedEffect(libraryRevision, source) {
+            if (source is SuwayomiSource && libraryRevision != loadedLibraryRevision) {
+                loadedLibraryRevision = libraryRevision
                 mangaList.refresh()
             }
         }

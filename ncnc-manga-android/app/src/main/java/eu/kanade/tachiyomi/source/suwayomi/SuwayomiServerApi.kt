@@ -111,6 +111,23 @@ class SuwayomiServerApi(
         )
     }
 
+    suspend fun removeServerLibraryManga(
+        id: Int,
+        deleteDownloads: Boolean = false,
+    ) {
+        execute(
+            """mutation RemoveServerManga(${D}id: Int!, ${D}deleteDownloads: Boolean!) {
+                removeServerLibraryManga(input: { mangaId: ${D}id, deleteDownloads: ${D}deleteDownloads }) {
+                    manga { id inServerLibrary }
+                }
+            }""",
+            buildJsonObject {
+                put("id", id)
+                put("deleteDownloads", deleteDownloads)
+            },
+        )
+    }
+
     suspend fun manga(
         id: Int,
         account: String = preferences.accountKey,
