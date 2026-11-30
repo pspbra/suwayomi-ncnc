@@ -387,7 +387,7 @@ class SuwayomiServerApi(
                 """mutation EnqueueServerDownloads(${D}ids: [Int!]!) {
                     enqueueServerLibraryDownloads(input: { chapterIds: ${D}ids }) { chapterIds }
                 }""",
-                buildJsonObject { put("chapterIds", chapterIds.toJsonArray()) },
+                buildJsonObject { put("ids", chapterIds.toJsonArray()) },
             )
         return data.objectAt("enqueueServerLibraryDownloads").array("chapterIds").map { it.jsonPrimitive.int }
     }
@@ -410,7 +410,7 @@ class SuwayomiServerApi(
             """mutation DeleteServerDownloads(${D}ids: [Int!]!) {
                 deleteServerLibraryDownloads(input: { chapterIds: ${D}ids }) { chapterIds }
             }""",
-            buildJsonObject { put("chapterIds", chapterIds.toJsonArray()) },
+            buildJsonObject { put("ids", chapterIds.toJsonArray()) },
         )
     }
 
